@@ -57,14 +57,20 @@ def main():
     pagina = (FONTE / "casca.html").read_text(encoding="utf-8")
     pagina = pagina.replace("/*ESTILO*/", (FONTE / "style.css").read_text(encoding="utf-8"))
     pagina = pagina.replace("/*CARREGADOR*/", (FONTE / "carregador.js").read_text(encoding="utf-8"))
-    pagina = pagina.replace("/*COFRE*/", cofre)
+    # O convite cifrado vai num arquivo à parte (cofre.txt): assim o index.html fica
+    # pequeno e o WhatsApp/iMessage conseguem ler a pré-visualização (o envelope).
+    tag_cofre = '<script type="application/octet-stream" id="cofre">/*COFRE*/</script>'
+    assert tag_cofre in pagina, "casca.html precisa da tag do cofre"
+    versao = hashlib.sha256(cofre.encode()).hexdigest()[:10]
+    (RAIZ / "cofre.txt").write_text(cofre, encoding="utf-8")
+    publica = pagina.replace(tag_cofre, f'<script type="application/octet-stream" id="cofre" data-src="cofre.txt?v={versao}"></script>')
 
     destino = RAIZ / "index.html"
-    destino.write_text(pagina, encoding="utf-8")
-    print(f"index.html gerado ({destino.stat().st_size // 1024} KB) — convite criptografado com a data de nascimento.")
+    destino.write_text(publica, encoding="utf-8")
+    print(f"index.html gerado ({destino.stat().st_size // 1024} KB) + cofre.txt ({(RAIZ / 'cofre.txt').stat().st_size // 1024} KB, criptografado).")
 
     if args.previa:
-        p = pagina
+        p = pagina.replace("/*COFRE*/", cofre)   # prévia de arquivo único: cofre embutido
         p = re.sub(r'(href)="(assets/[^"]+)"', lambda m: f'{m.group(1)}="{data_uri(RAIZ / m.group(2))}"', p)
         for tag in ["<!doctype html>", '<html lang="pt">', "</html>", "<head>", "</head>", "</body>"]:
             p = p.replace(tag, "")
